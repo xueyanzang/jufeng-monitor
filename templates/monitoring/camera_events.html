@@ -1,0 +1,269 @@
+{% extends 'monitoring/base.html' %}
+{% load monitoring_extras %}
+{% block title %}摄像头事件录入 - 鹫峰林场智能监测系统{% endblock %}
+{% block page_title %}摄像头事件录入{% endblock %}
+{% block content %}
+
+{# ── 录入区：表单 + 参考卡左右分栏 ── #}
+<article class="panel wide" style="margin-bottom:20px;">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:start;">
+
+    {# 左：表单 #}
+    <div id="camera-form-side">
+      <div class="panel-head" style="padding:0 0 14px;border-bottom:1px solid rgba(168,230,207,.25);margin-bottom:18px;">
+        <h2 style="margin:0;">新增摄像头事件</h2>
+      </div>
+      <p class="muted" style="margin:0 0 16px;font-size:13px;">填写摄像头识别到的事件信息后点击"提交录入"，烟雾评分高于 0.60 将自动触发安全预警。</p>
+      <form method="post" class="form-stack">
+        {% csrf_token %}
+        <div class="form-grid">
+          <div class="fg">
+            <label for="id_camera_id">{{ form.camera_id.label }}</label>
+            {{ form.camera_id }}
+            {% if form.camera_id.errors %}<span class="field-error">{{ form.camera_id.errors }}</span>{% endif %}
+          </div>
+          <div class="fg">
+            <label for="id_region">{{ form.region.label }}</label>
+            {{ form.region }}
+            {% if form.region.errors %}<span class="field-error">{{ form.region.errors }}</span>{% endif %}
+          </div>
+        </div>
+        <p>
+          <label for="id_timestamp">{{ form.timestamp.label }}</label>
+          {{ form.timestamp }}
+          {% if form.timestamp.errors %}<span class="field-error">{{ form.timestamp.errors }}</span>{% endif %}
+        </p>
+        <div class="form-grid">
+          <div class="fg">
+            <label for="id_species">{{ form.species.label }}</label>
+            {{ form.species }}
+            {% if form.species.errors %}<span class="field-error">{{ form.species.errors }}</span>{% endif %}
+          </div>
+          <div class="fg">
+            <label for="id_event_type">{{ form.event_type.label }}</label>
+            {{ form.event_type }}
+            {% if form.event_type.errors %}<span class="field-error">{{ form.event_type.errors }}</span>{% endif %}
+          </div>
+          <div class="fg">
+            <label for="id_confidence">{{ form.confidence.label }}</label>
+            {{ form.confidence }}
+            {% if form.confidence.errors %}<span class="field-error">{{ form.confidence.errors }}</span>{% endif %}
+          </div>
+          <div class="fg">
+            <label for="id_smoke_score">{{ form.smoke_score.label }}</label>
+            {{ form.smoke_score }}
+            {% if form.smoke_score.errors %}<span class="field-error">{{ form.smoke_score.errors }}</span>{% endif %}
+          </div>
+        </div>
+        <div class="fire-hint">
+          <span>烟雾评分 ≥ 0.60 时，系统自动标记为"烟火疑似"高风险事件并在总览页显示预警横幅。</span>
+        </div>
+        <button type="submit" class="primary-button">提交录入</button>
+      </form>
+    </div>
+
+    {# 右：参考信息卡 #}
+    <div id="camera-ref-side" style="display:flex;flex-direction:column;gap:16px;overflow-y:auto;padding-right:6px;scrollbar-width:thin;scrollbar-color:#c8ddd0 transparent;">
+
+      {# 摄像头点位 #}
+      <div style="background:linear-gradient(135deg,#f0faf4 0%,#e8f5ee 100%);border:1px solid rgba(107,191,154,.3);border-radius:12px;padding:18px 20px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+          <i class="bi bi-camera-video" style="color:#3D7A5E;font-size:16px;"></i>
+          <span style="font-weight:700;font-size:13px;color:#1a3a2a;">摄像头点位分布</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;font-size:12px;">
+          <div style="display:grid;grid-template-columns:80px 1fr;gap:8px;align-items:center;padding:8px 12px;background:#fff;border-radius:8px;border:1px solid rgba(107,191,154,.2);">
+            <span style="font-weight:700;color:#3D7A5E;">CAM-01</span>
+            <span style="color:#555;">南坡样地 &nbsp;—&nbsp; 林缘开阔地带，覆盖主要野生动物通道</span>
+          </div>
+          <div style="display:grid;grid-template-columns:80px 1fr;gap:8px;align-items:center;padding:8px 12px;background:#fff;border-radius:8px;border:1px solid rgba(107,191,154,.2);">
+            <span style="font-weight:700;color:#3D7A5E;">CAM-02</span>
+            <span style="color:#555;">针叶林区 &nbsp;—&nbsp; 高密度林区，重点监测火情隐患</span>
+          </div>
+          <div style="display:grid;grid-template-columns:80px 1fr;gap:8px;align-items:center;padding:8px 12px;background:#fff;border-radius:8px;border:1px solid rgba(107,191,154,.2);">
+            <span style="font-weight:700;color:#3D7A5E;">CAM-03</span>
+            <span style="color:#555;">针阔混交林 &nbsp;—&nbsp; 覆盖多物种栖息地，生物多样性监测</span>
+          </div>
+          <div style="display:grid;grid-template-columns:80px 1fr;gap:8px;align-items:center;padding:8px 12px;background:#fff;border-radius:8px;border:1px solid rgba(107,191,154,.2);">
+            <span style="font-weight:700;color:#3D7A5E;">CAM-04</span>
+            <span style="color:#555;">溪流湿地 &nbsp;—&nbsp; 水源保护区，监测鸟类及水禽活动</span>
+          </div>
+        </div>
+      </div>
+
+      {# 烟雾评分说明 #}
+      <div style="background:#fafbfc;border:1px solid #e8edf2;border-radius:12px;padding:18px 20px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+          <i class="bi bi-thermometer-sun" style="color:#E07090;font-size:15px;"></i>
+          <span style="font-weight:700;font-size:13px;color:#2a3a4a;">烟雾评分参考标准</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:7px;font-size:12px;">
+          <div style="display:flex;align-items:center;gap:10px;padding:7px 10px;background:#fff;border-radius:7px;border:1px solid #edf0f3;">
+            <div style="width:38px;text-align:center;background:#6BBF9A;color:#fff;border-radius:4px;padding:2px 0;font-weight:600;flex-shrink:0;">0.0</div>
+            <span style="color:#555;">无烟雾，正常林区环境</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;padding:7px 10px;background:#fff;border-radius:7px;border:1px solid #edf0f3;">
+            <div style="width:38px;text-align:center;background:#93C5FD;color:#fff;border-radius:4px;padding:2px 0;font-weight:600;flex-shrink:0;">0.2</div>
+            <span style="color:#555;">轻微雾气，疑似晨雾或水汽</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;padding:7px 10px;background:#fff;border-radius:7px;border:1px solid #edf0f3;">
+            <div style="width:38px;text-align:center;background:#F59E0B;color:#fff;border-radius:4px;padding:2px 0;font-weight:600;flex-shrink:0;">0.4</div>
+            <span style="color:#555;">可见烟尘，需关注来源</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;padding:7px 10px;background:#fff8f8;border-radius:7px;border:1px solid #fde8e8;">
+            <div style="width:38px;text-align:center;background:#E07090;color:#fff;border-radius:4px;padding:2px 0;font-weight:600;flex-shrink:0;">≥0.6</div>
+            <span style="color:#c0392b;font-weight:600;">⚠ 触发自动预警，标记"烟火疑似"</span>
+          </div>
+        </div>
+      </div>
+
+      {# 物种 & 事件类型说明 #}
+      <div style="background:#fafbfc;border:1px solid #e8edf2;border-radius:12px;padding:18px 20px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+          <i class="bi bi-binoculars" style="color:#5a7a99;font-size:15px;"></i>
+          <span style="font-weight:700;font-size:13px;color:#2a3a4a;">识别结果 & 事件类型</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px;margin-bottom:10px;">
+          <div style="padding:5px 9px;background:#fff;border-radius:6px;border:1px solid #edf0f3;display:flex;align-items:center;gap:5px;">
+            <span>🐾</span><span style="color:#444;">雉鸡 / 松鼠 / 野兔</span>
+          </div>
+          <div style="padding:5px 9px;background:#fff;border-radius:6px;border:1px solid #edf0f3;display:flex;align-items:center;gap:5px;">
+            <span>🦔</span><span style="color:#444;">刺猬 / 赤狐</span>
+          </div>
+          <div style="padding:5px 9px;background:#fff8f8;border-radius:6px;border:1px solid #fde8e8;display:flex;align-items:center;gap:5px;">
+            <span>⚠</span><span style="color:#c0392b;font-weight:600;">烟火疑似</span>
+          </div>
+          <div style="padding:5px 9px;background:#fff;border-radius:6px;border:1px solid #edf0f3;display:flex;align-items:center;gap:5px;">
+            <span>👤</span><span style="color:#444;">人员活动 / 未识别</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <div style="flex:1;padding:7px 10px;background:#fff;border-radius:7px;border:1px solid #edf0f3;font-size:12px;">
+            <span class="badge badge-ok" style="margin-right:5px;">野生动物</span>
+            <span style="color:#666;">wildlife</span>
+          </div>
+          <div style="flex:1;padding:7px 10px;background:#fff;border-radius:7px;border:1px solid #edf0f3;font-size:12px;">
+            <span class="badge badge-warn" style="margin-right:5px;">安全事件</span>
+            <span style="color:#666;">safety</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</article>
+
+{# ── 历史记录表 ── #}
+<article class="panel wide">
+  <div class="panel-head">
+    <h2>最近摄像头事件</h2>
+    <span class="muted" style="font-size:13px;">共 {{ events_page.paginator.count }} 条</span>
+  </div>
+  <form method="get" class="filter-bar" id="records">
+    <input name="species" type="text" placeholder="识别结果 / 物种" value="{{ f_species }}">
+    <input name="camera"  type="text" placeholder="摄像头 / 区域"  value="{{ f_camera }}">
+    <select name="event_type">
+      <option value="">全部事件类型</option>
+      <option value="wildlife" {% if f_event_type == 'wildlife' %}selected{% endif %}>野生动物</option>
+      <option value="safety"   {% if f_event_type == 'safety' %}selected{% endif %}>安全事件</option>
+    </select>
+    <button type="submit" class="btn">搜索</button>
+    {% if filter_qs %}<a href="?" class="btn btn-ghost">清除</a>{% endif %}
+  </form>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>事件时间</th>
+          <th>摄像头</th>
+          <th>区域</th>
+          <th>识别结果</th>
+          <th>事件类型</th>
+          <th>置信度</th>
+          <th>烟雾评分</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in events_page.object_list %}
+          <tr class="{% if e.species == '烟火疑似' %}row-danger{% elif e.event_type == 'safety' %}row-warn{% endif %}">
+            <td>{{ e.timestamp|date:"m-d H:i" }}</td>
+            <td>{{ e.camera_id }}</td>
+            <td>{{ e.region }}</td>
+            <td>
+              <strong>
+                {% if e.species == '烟火疑似' %}⚠ {% elif e.event_type == 'safety' %}👤 {% else %}🐾 {% endif %}
+                {{ e.species }}
+              </strong>
+            </td>
+            <td>
+              {% if e.event_type == 'safety' %}
+                <span class="badge badge-warn">安全事件</span>
+              {% else %}
+                <span class="badge badge-ok">野生动物</span>
+              {% endif %}
+            </td>
+            <td>{{ e.confidence|floatformat:2 }}</td>
+            <td>
+              {% if e.smoke_score >= 0.65 %}
+                <span class="badge badge-danger">{{ e.smoke_score|floatformat:2 }}</span>
+              {% else %}
+                {{ e.smoke_score|floatformat:2 }}
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="muted">暂无摄像头事件记录</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <nav class="pagination" style="margin-top:10px;display:flex;align-items:center;gap:10px;">
+    {% if events_page.has_previous %}
+      <a class="btn" href="?{% if filter_qs %}{{ filter_qs|safe }}&{% endif %}page={{ events_page.previous_page_number }}#records">← 上一页</a>
+    {% endif %}
+    <span class="muted">第 {{ events_page.number }} / {{ events_page.paginator.num_pages }} 页</span>
+    {% if events_page.has_next %}
+      <a class="btn" href="?{% if filter_qs %}{{ filter_qs|safe }}&{% endif %}page={{ events_page.next_page_number }}#records">下一页 →</a>
+    {% endif %}
+  </nav>
+</article>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // 右侧参考卡高度与左侧表单对齐，超出部分滚动查看
+    function syncRefHeight() {
+        var formSide = document.getElementById('camera-form-side');
+        var refSide  = document.getElementById('camera-ref-side');
+        if (formSide && refSide) {
+            refSide.style.height    = formSide.offsetHeight + 'px';
+            refSide.style.maxHeight = formSide.offsetHeight + 'px';
+        }
+    }
+    window.addEventListener('load', syncRefHeight);
+    window.addEventListener('resize', syncRefHeight);
+
+    var filterForm = document.querySelector('form.filter-bar');
+    if (!filterForm) return;
+
+    filterForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var params = new URLSearchParams(new FormData(filterForm));
+        window.location.href = window.location.pathname + '?' + params.toString() + '#records';
+    });
+
+    if (window.location.search && !window.location.hash) {
+        var urlParams = new URLSearchParams(window.location.search);
+        var hasFilter = ['species', 'camera', 'event_type'].some(function (k) {
+            return urlParams.get(k);
+        });
+        if (hasFilter) {
+            var el = document.getElementById('records');
+            if (el) el.scrollIntoView({ behavior: 'smooth' });
+        }
+    }
+});
+</script>
+{% endblock %}

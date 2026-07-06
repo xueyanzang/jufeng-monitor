@@ -1,0 +1,13 @@
+{% load monitoring_extras %}
+<article class="panel">
+  <div class="panel-head"><h2>{{ title }}</h2></div>
+  {% for row in rows %}
+    <div class="bar-row">
+      <span>{{ row|get_item:label }}</span>
+      <div><i style="width: {{ row.width }}%"></i></div>
+      <strong>{{ row|get_item:value }}</strong>
+    </div>
+  {% empty %}
+    <p class="muted">暂无数据</p>
+  {% endfor %}
+</article>

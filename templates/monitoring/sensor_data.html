@@ -1,0 +1,288 @@
+{% extends 'monitoring/base.html' %}
+{% load monitoring_extras %}
+{% block title %}传感器数据录入 - 鹫峰林场智能监测系统{% endblock %}
+{% block page_title %}传感器数据录入{% endblock %}
+{% block content %}
+
+{# ── 录入区：表单 + 参考卡左右分栏 ── #}
+<article class="panel wide" style="margin-bottom:20px;">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:start;">
+
+    {# 左：表单 #}
+    <div id="sensor-form-side">
+      <div class="panel-head" style="padding:0 0 14px;border-bottom:1px solid rgba(168,230,207,.25);margin-bottom:18px;">
+        <h2 style="margin:0;">新增监测记录</h2>
+      </div>
+      <p class="muted" style="margin:0 0 16px;font-size:13px;">填写以下各项后点击"提交录入"，系统将自动计算火险指数和预警等级。</p>
+      <form method="post" class="form-stack">
+        {% csrf_token %}
+        <p>
+          <label for="id_station_id">{{ form.station_id.label }}</label>
+          {{ form.station_id }}
+          {% if form.station_id.errors %}<span class="field-error">{{ form.station_id.errors }}</span>{% endif %}
+        </p>
+        <p>
+          <label for="id_timestamp">{{ form.timestamp.label }}</label>
+          {{ form.timestamp }}
+          {% if form.timestamp.errors %}<span class="field-error">{{ form.timestamp.errors }}</span>{% endif %}
+        </p>
+        <div class="form-grid">
+          <div class="fg">
+            <label for="id_temperature">{{ form.temperature.label }}</label>
+            {{ form.temperature }}
+            {% if form.temperature.errors %}<span class="field-error">{{ form.temperature.errors }}</span>{% endif %}
+          </div>
+          <div class="fg">
+            <label for="id_humidity">{{ form.humidity.label }}</label>
+            {{ form.humidity }}
+            {% if form.humidity.errors %}<span class="field-error">{{ form.humidity.errors }}</span>{% endif %}
+          </div>
+          <div class="fg">
+            <label for="id_pm25">{{ form.pm25.label }}</label>
+            {{ form.pm25 }}
+            {% if form.pm25.errors %}<span class="field-error">{{ form.pm25.errors }}</span>{% endif %}
+          </div>
+          <div class="fg">
+            <label for="id_soil_moisture">{{ form.soil_moisture.label }}</label>
+            {{ form.soil_moisture }}
+            {% if form.soil_moisture.errors %}<span class="field-error">{{ form.soil_moisture.errors }}</span>{% endif %}
+          </div>
+          <div class="fg">
+            <label for="id_wind_speed">{{ form.wind_speed.label }}</label>
+            {{ form.wind_speed }}
+            {% if form.wind_speed.errors %}<span class="field-error">{{ form.wind_speed.errors }}</span>{% endif %}
+          </div>
+          <div class="fg">
+            <label for="id_rain_mm">{{ form.rain_mm.label }}</label>
+            {{ form.rain_mm }}
+            {% if form.rain_mm.errors %}<span class="field-error">{{ form.rain_mm.errors }}</span>{% endif %}
+          </div>
+        </div>
+        <div class="fire-hint">
+          <span>火险指数由系统根据气象参数自动计算，并自动判定预警等级（正常 / 低风险 / 中风险 / 高风险）。</span>
+        </div>
+        <button type="submit" class="primary-button">提交录入</button>
+      </form>
+    </div>
+
+    {# 右：参考信息卡 #}
+    <div id="sensor-ref-side" style="display:flex;flex-direction:column;gap:16px;overflow-y:auto;padding-right:6px;scrollbar-width:thin;scrollbar-color:#c8ddd0 transparent;">
+
+      {# 火险计算公式 #}
+      <div style="background:linear-gradient(135deg,#f0faf4 0%,#e8f5ee 100%);border:1px solid rgba(107,191,154,.3);border-radius:12px;padding:18px 20px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+          <i class="bi bi-calculator" style="color:#3D7A5E;font-size:16px;"></i>
+          <span style="font-weight:700;font-size:13px;color:#1a3a2a;">火险指数计算公式</span>
+        </div>
+        <div style="background:#fff;border-radius:8px;padding:12px 14px;font-size:12px;color:#3a5a48;font-family:monospace;line-height:1.9;border:1px solid rgba(107,191,154,.2);">
+          R = 18<br>
+          &nbsp;+ 温度 × <b>1.25</b><br>
+          &nbsp;+ 风速 × <b>5.5</b><br>
+          &nbsp;+ PM2.5 × <b>0.32</b><br>
+          &nbsp;− 湿度 × <b>0.48</b><br>
+          &nbsp;− 降雨量 × <b>4.5</b><br>
+          &nbsp;− 土壤湿度 × <b>0.22</b>
+        </div>
+        <div style="margin-top:12px;display:flex;flex-direction:column;gap:5px;">
+          <div style="display:flex;align-items:center;gap:8px;font-size:12px;">
+            <span style="width:56px;text-align:center;background:#6BBF9A;color:#fff;border-radius:4px;padding:2px 0;font-weight:600;">正常</span>
+            <span style="color:#666;">R &lt; 45</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:12px;">
+            <span style="width:56px;text-align:center;background:#60A5FA;color:#fff;border-radius:4px;padding:2px 0;font-weight:600;">低风险</span>
+            <span style="color:#666;">45 ≤ R &lt; 62</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:12px;">
+            <span style="width:56px;text-align:center;background:#F59E0B;color:#fff;border-radius:4px;padding:2px 0;font-weight:600;">中风险</span>
+            <span style="color:#666;">62 ≤ R &lt; 78</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:12px;">
+            <span style="width:56px;text-align:center;background:#E07090;color:#fff;border-radius:4px;padding:2px 0;font-weight:600;">高风险</span>
+            <span style="color:#666;">R ≥ 78</span>
+          </div>
+        </div>
+      </div>
+
+      {# 参数参考范围 #}
+      <div style="background:#fafbfc;border:1px solid #e8edf2;border-radius:12px;padding:18px 20px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+          <i class="bi bi-info-circle" style="color:#5a7a99;font-size:15px;"></i>
+          <span style="font-weight:700;font-size:13px;color:#2a3a4a;">参数典型范围参考</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;font-size:12px;">
+          {% for row in ref_params %}{% endfor %}
+          <div style="display:flex;justify-content:space-between;padding:6px 10px;background:#fff;border-radius:6px;border:1px solid #edf0f3;">
+            <span style="color:#888;">温度 (℃)</span>
+            <span style="color:#444;font-weight:600;">鹫峰：−5 ~ 38</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:6px 10px;background:#fff;border-radius:6px;border:1px solid #edf0f3;">
+            <span style="color:#888;">湿度 (%)</span>
+            <span style="color:#444;font-weight:600;">正常：40 ~ 80</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:6px 10px;background:#fff;border-radius:6px;border:1px solid #edf0f3;">
+            <span style="color:#888;">PM2.5 (μg/m³)</span>
+            <span style="color:#444;font-weight:600;">优：≤35 &nbsp;良：≤75</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:6px 10px;background:#fff;border-radius:6px;border:1px solid #edf0f3;">
+            <span style="color:#888;">风速 (m/s)</span>
+            <span style="color:#444;font-weight:600;">微风：1~3 &nbsp;强风：>6</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:6px 10px;background:#fff;border-radius:6px;border:1px solid #edf0f3;">
+            <span style="color:#888;">土壤湿度 (%)</span>
+            <span style="color:#444;font-weight:600;">干旱：&lt;20 &nbsp;适宜：40~70</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:6px 10px;background:#fff;border-radius:6px;border:1px solid #edf0f3;">
+            <span style="color:#888;">降雨量 (mm)</span>
+            <span style="color:#444;font-weight:600;">小雨：&lt;10 &nbsp;大雨：&gt;25</span>
+          </div>
+        </div>
+      </div>
+
+      {# 监测站速查 #}
+      <div style="background:#fafbfc;border:1px solid #e8edf2;border-radius:12px;padding:18px 20px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+          <i class="bi bi-geo-alt" style="color:#5a7a99;font-size:15px;"></i>
+          <span style="font-weight:700;font-size:13px;color:#2a3a4a;">监测站速查</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px;">
+          <div style="padding:5px 8px;background:#fff;border-radius:6px;border:1px solid #edf0f3;"><b>JF-01</b> 南坡样地</div>
+          <div style="padding:5px 8px;background:#fff;border-radius:6px;border:1px solid #edf0f3;"><b>JF-02</b> 主沟谷</div>
+          <div style="padding:5px 8px;background:#fff;border-radius:6px;border:1px solid #edf0f3;"><b>JF-03</b> 山脊步道</div>
+          <div style="padding:5px 8px;background:#fff;border-radius:6px;border:1px solid #edf0f3;"><b>JF-04</b> 针阔混交林</div>
+          <div style="padding:5px 8px;background:#fff;border-radius:6px;border:1px solid #edf0f3;"><b>JF-05</b> 防火瞭望点</div>
+          <div style="padding:5px 8px;background:#fff;border-radius:6px;border:1px solid #edf0f3;"><b>JF-06</b> 科普步道</div>
+          <div style="padding:5px 8px;background:#fff;border-radius:6px;border:1px solid #edf0f3;"><b>JF-07</b> 溪流湿地</div>
+          <div style="padding:5px 8px;background:#fff;border-radius:6px;border:1px solid #edf0f3;"><b>JF-08</b> 实验苗圃</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</article>
+
+{# ── 历史记录表 ── #}
+<article class="panel wide">
+  <div class="panel-head">
+    <h2>最近监测记录</h2>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <span class="muted" style="font-size:13px;">共 {{ readings_page.paginator.count }} 条</span>
+      <a href="{% url 'export_sensor_csv' %}{% if f_alert %}?alert_level={{ f_alert }}{% endif %}"
+         class="btn btn-ghost" style="font-size:12px;padding:4px 10px;">
+        <i class="bi bi-download"></i> 导出 CSV
+      </a>
+      <a href="{% url 'export_alerts_csv' %}"
+         class="btn btn-ghost" style="font-size:12px;padding:4px 10px;">
+        <i class="bi bi-bell-fill" style="color:#E07090;"></i> 导出告警记录
+      </a>
+    </div>
+  </div>
+  <form method="get" class="filter-bar" id="records">
+    <input name="station" type="text" placeholder="监测站 / 区域" value="{{ f_station }}">
+    <select name="alert_level">
+      <option value="">全部预警等级</option>
+      <option value="高风险" {% if f_alert == '高风险' %}selected{% endif %}>高风险</option>
+      <option value="中风险" {% if f_alert == '中风险' %}selected{% endif %}>中风险</option>
+      <option value="低风险" {% if f_alert == '低风险' %}selected{% endif %}>低风险</option>
+      <option value="正常"   {% if f_alert == '正常' %}selected{% endif %}>正常</option>
+    </select>
+    <input name="date_from" type="date" value="{{ f_date_from }}" title="开始日期">
+    <input name="date_to"   type="date" value="{{ f_date_to }}"   title="结束日期">
+    <button type="submit" class="btn">搜索</button>
+    {% if filter_qs %}<a href="?" class="btn btn-ghost">清除</a>{% endif %}
+  </form>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>采集时间</th>
+          <th>监测站</th>
+          <th>区域</th>
+          <th>温度 (℃)</th>
+          <th>湿度 (%)</th>
+          <th>PM2.5</th>
+          <th>风速 (m/s)</th>
+          <th>土壤湿度</th>
+          <th>火险指数</th>
+          <th>预警等级</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in readings_page.object_list %}
+          <tr class="{% if r.alert_level == '高风险' %}row-danger{% elif r.alert_level == '中风险' %}row-warn{% endif %}">
+            <td>{{ r.timestamp|date:"m-d H:i" }}</td>
+            <td>{{ r.station.station_id }}</td>
+            <td>{{ r.station.region }}</td>
+            <td>{{ r.temperature|floatformat:1 }}</td>
+            <td>{{ r.humidity|floatformat:1 }}</td>
+            <td>{{ r.pm25|floatformat:1 }}</td>
+            <td>{{ r.wind_speed|floatformat:1 }}</td>
+            <td>{{ r.soil_moisture|floatformat:1 }}%</td>
+            <td><strong>{{ r.fire_risk|floatformat:1 }}</strong></td>
+            <td>
+              {% if r.alert_level == '高风险' %}
+                <span class="badge badge-danger">{{ r.alert_level }}</span>
+              {% elif r.alert_level == '中风险' %}
+                <span class="badge badge-warn">{{ r.alert_level }}</span>
+              {% elif r.alert_level == '低风险' %}
+                <span class="badge badge-low">{{ r.alert_level }}</span>
+              {% else %}
+                <span class="badge badge-ok">{{ r.alert_level }}</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="10" class="muted">暂无监测记录</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <nav class="pagination" style="margin-top:10px;display:flex;align-items:center;gap:10px;">
+    {% if readings_page.has_previous %}
+      <a class="btn" href="?{% if filter_qs %}{{ filter_qs|safe }}&{% endif %}page={{ readings_page.previous_page_number }}#records">← 上一页</a>
+    {% endif %}
+    <span class="muted">第 {{ readings_page.number }} / {{ readings_page.paginator.num_pages }} 页</span>
+    {% if readings_page.has_next %}
+      <a class="btn" href="?{% if filter_qs %}{{ filter_qs|safe }}&{% endif %}page={{ readings_page.next_page_number }}#records">下一页 →</a>
+    {% endif %}
+  </nav>
+</article>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // 右侧参考卡高度与左侧表单对齐，超出部分滚动查看
+    function syncRefHeight() {
+        var formSide = document.getElementById('sensor-form-side');
+        var refSide  = document.getElementById('sensor-ref-side');
+        if (formSide && refSide) {
+            refSide.style.height    = formSide.offsetHeight + 'px';
+            refSide.style.maxHeight = formSide.offsetHeight + 'px';
+        }
+    }
+    window.addEventListener('load', syncRefHeight);
+    window.addEventListener('resize', syncRefHeight);
+
+    var filterForm = document.querySelector('form.filter-bar');
+    if (!filterForm) return;
+
+    filterForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var params = new URLSearchParams(new FormData(filterForm));
+        window.location.href = window.location.pathname + '?' + params.toString() + '#records';
+    });
+
+    if (window.location.search && !window.location.hash) {
+        var urlParams = new URLSearchParams(window.location.search);
+        var hasFilter = ['station', 'alert_level', 'date_from', 'date_to'].some(function (k) {
+            return urlParams.get(k);
+        });
+        if (hasFilter) {
+            var el = document.getElementById('records');
+            if (el) el.scrollIntoView({ behavior: 'smooth' });
+        }
+    }
+});
+</script>
+{% endblock %}

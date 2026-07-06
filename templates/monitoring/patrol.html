@@ -1,0 +1,327 @@
+{% extends 'monitoring/base.html' %}
+{% block title %}巡护任务单 - 鹫峰林场智能监测系统{% endblock %}
+{% block eyebrow %}Patrol Tasks{% endblock %}
+{% block page_title %}{{ today_str }} 巡护任务单{% endblock %}
+{% block content %}
+
+{% if using_fallback %}
+<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:6px;padding:10px 16px;margin-bottom:14px;font-size:13px;color:#92400e;">
+  ⚠ 当前展示演示数据集最新一天的记录（今日尚无传感器数据）
+</div>
+{% endif %}
+
+{% if smoke_today %}
+<div class="smoke-banner">
+  ⚠ 今日检测到 {{ smoke_today|length }} 次烟火疑似，请优先处置！
+</div>
+{% endif %}
+
+{% if is_manager %}
+{# ── 管理员视角 ──────────────────────────────────────── #}
+<section class="content-grid">
+
+  <article class="panel wide">
+    <div class="panel-head">
+      <h2>今日任务分配总览</h2>
+      <span class="muted" style="font-size:13px;">共 {{ today_tasks|length }} 条分配记录</span>
+    </div>
+    {% if today_tasks %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>优先级</th>
+            <th>巡护区域</th>
+            <th>分配给</th>
+            <th>今日高风险次数</th>
+            <th>状态</th>
+            <th>完成时间</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in today_tasks %}
+          <tr>
+            <td>{{ t.priority }}</td>
+            <td><strong>{{ t.region }}</strong></td>
+            <td>{{ t.assigned_to.username|default:"—" }}</td>
+            <td>{{ t.alert_count }}</td>
+            <td>
+              {% if t.status == 'done' %}
+                <span style="color:#22c55e;font-weight:600;">已完成</span>
+              {% elif t.status == 'ongoing' %}
+                <span style="color:#3b82f6;font-weight:600;">巡护中</span>
+              {% elif t.status == 'skipped' %}
+                <span style="color:#9ca3af;font-weight:600;">已跳过</span>
+              {% else %}
+                <span style="color:#f97316;font-weight:600;">待巡护</span>
+              {% endif %}
+            </td>
+            <td class="muted">{{ t.completed_at|date:"m-d H:i"|default:"—" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="muted">今日尚未分配巡护任务</p>
+    {% endif %}
+  </article>
+
+  <article class="panel wide">
+    <div class="panel-head"><h2>快速分配巡护任务</h2></div>
+    {% if hot_regions %}
+    <form method="post" action="{% url 'patrol_create' %}" class="form-stack">
+      {% csrf_token %}
+      <div class="form-grid">
+        <div class="fg">
+          <label>巡护区域（今日高风险榜单）</label>
+          <select name="region_idx" required>
+            {% for r in hot_regions %}
+            <option value="{{ forloop.counter0 }}">
+              优先级 {{ forloop.counter }} — {{ r.region }}（高风险 {{ r.alert_count }} 次）
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="fg">
+          <label>分配给</label>
+          <select name="assigned_to" required>
+            {% for u in patrol_users %}
+            <option value="{{ u.pk }}">{{ u.username }}</option>
+            {% empty %}
+            <option disabled>暂无安全巡护员账号</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <button type="submit" class="primary-button">分配任务</button>
+    </form>
+    {% else %}
+    <p class="muted">今日暂无高风险区域，无需分配巡护任务</p>
+    {% endif %}
+  </article>
+
+  {% if smoke_today %}
+  <article class="panel wide">
+    <div class="panel-head"><h2>今日烟火疑似记录</h2></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>摄像头</th><th>区域</th><th>时间</th><th>置信度</th></tr></thead>
+        <tbody>
+          {% for evt in smoke_today %}
+          <tr>
+            <td>{{ evt.camera_id }}</td>
+            <td>{{ evt.region }}</td>
+            <td>{{ evt.timestamp }}</td>
+            <td>{{ evt.confidence|floatformat:3 }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+  {% endif %}
+
+  <article class="panel wide">
+    <div class="panel-head">
+      <h2>历史巡护记录</h2>
+      <span class="muted" style="font-size:13px;">共 {{ history_page.paginator.count }} 条</span>
+    </div>
+    {% if history_page.object_list %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>日期</th><th>优先级</th><th>巡护区域</th><th>分配给</th><th>高风险次数</th><th>状态</th><th>完成时间</th><th>反馈</th></tr>
+        </thead>
+        <tbody>
+          {% for t in history_page %}
+          <tr>
+            <td>{{ t.date }}</td>
+            <td>{{ t.priority }}</td>
+            <td><strong>{{ t.region }}</strong></td>
+            <td>{{ t.assigned_to.username|default:"—" }}</td>
+            <td>{{ t.alert_count }}</td>
+            <td>
+              {% if t.status == 'done' %}<span style="color:#22c55e;font-weight:600;">已完成</span>
+              {% elif t.status == 'ongoing' %}<span style="color:#3b82f6;font-weight:600;">巡护中</span>
+              {% elif t.status == 'skipped' %}<span style="color:#9ca3af;font-weight:600;">已跳过</span>
+              {% else %}<span style="color:#f97316;font-weight:600;">待巡护</span>{% endif %}
+            </td>
+            <td class="muted">{{ t.completed_at|date:"m-d H:i"|default:"—" }}</td>
+            <td class="muted" style="font-size:12px;">{{ t.note|default:"—"|truncatechars:30 }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if history_page.has_other_pages %}
+    <div style="margin-top:12px;display:flex;gap:8px;align-items:center;">
+      {% if history_page.has_previous %}
+      <a class="btn" href="?history_page={{ history_page.previous_page_number }}">上一页</a>
+      {% endif %}
+      <span class="muted" style="font-size:13px;">第 {{ history_page.number }} / {{ history_page.paginator.num_pages }} 页</span>
+      {% if history_page.has_next %}
+      <a class="btn" href="?history_page={{ history_page.next_page_number }}">下一页</a>
+      {% endif %}
+    </div>
+    {% endif %}
+    {% else %}
+    <p class="muted">暂无历史巡护记录</p>
+    {% endif %}
+  </article>
+
+</section>
+
+{% else %}
+{# ── 巡护员视角 ──────────────────────────────────────── #}
+<section class="content-grid">
+
+  <article class="panel wide">
+    <div class="panel-head"><h2>我的今日任务</h2></div>
+    {% if my_tasks %}
+      {% for t in my_tasks %}
+      <div class="patrol-row" style="flex-wrap:wrap;gap:10px;align-items:flex-start;padding:14px 0;">
+        <span class="patrol-row__num">{{ t.priority }}</span>
+        <div style="flex:1;min-width:140px;">
+          <strong>{{ t.region }}</strong>
+          {% if t.station %}
+          <span class="muted" style="margin-left:8px;font-size:12px;">{{ t.station.station_id }}</span>
+          {% endif %}
+          <br>
+          <span class="muted" style="font-size:12px;">今日高风险 {{ t.alert_count }} 次</span>
+        </div>
+        <div style="text-align:right;min-width:160px;">
+          {% if t.status == 'done' %}
+            <span style="color:#22c55e;font-weight:600;">已完成</span>
+            {% if t.note %}
+            <p class="muted" style="font-size:12px;margin:4px 0 0;">反馈：{{ t.note }}</p>
+            {% endif %}
+          {% elif t.status == 'ongoing' %}
+            <span style="color:#3b82f6;font-weight:600;">巡护中</span>
+            <div style="margin-top:8px;">
+              <button class="btn" onclick="
+                document.getElementById('fb-{{ t.pk }}').style.display='block';
+                this.style.display='none';
+              ">完成反馈</button>
+            </div>
+            <div id="fb-{{ t.pk }}" style="display:none;margin-top:8px;text-align:left;">
+              <form method="post" action="{% url 'patrol_feedback' t.pk %}">
+                {% csrf_token %}
+                <textarea name="note" rows="2"
+                  style="width:100%;margin-bottom:6px;padding:6px;border-radius:4px;border:1px solid var(--border,#ddd);"
+                  placeholder="填写巡护情况反馈..."></textarea>
+                <button type="submit" class="primary-button">提交完成</button>
+              </form>
+            </div>
+          {% else %}
+            <span style="color:#f97316;font-weight:600;">待巡护</span>
+            <div style="margin-top:8px;">
+              <form method="post" action="{% url 'patrol_status' t.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="status" value="ongoing">
+                <button type="submit" class="primary-button">开始巡护</button>
+              </form>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p class="muted">今日暂无分配给您的巡护任务，请联系管理员安排。</p>
+    {% endif %}
+  </article>
+
+  {% if smoke_today %}
+  <article class="panel wide">
+    <div class="panel-head"><h2>今日烟火疑似记录</h2></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>摄像头</th><th>区域</th><th>时间</th><th>置信度</th></tr></thead>
+        <tbody>
+          {% for evt in smoke_today %}
+          <tr>
+            <td>{{ evt.camera_id }}</td>
+            <td>{{ evt.region }}</td>
+            <td>{{ evt.timestamp }}</td>
+            <td>{{ evt.confidence|floatformat:3 }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+  {% endif %}
+
+  <article class="panel wide">
+    <div class="panel-head">
+      <h2>我的历史巡护记录</h2>
+      <span class="muted" style="font-size:13px;">共 {{ my_history_page.paginator.count }} 条</span>
+    </div>
+    {% if my_history_page.object_list %}
+    {% for t in my_history_page %}
+    <div class="patrol-row" style="flex-wrap:wrap;gap:10px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--border,#eee);">
+      <span class="muted" style="min-width:80px;font-size:12px;">{{ t.date }}</span>
+      <span class="patrol-row__num">{{ t.priority }}</span>
+      <div style="flex:1;min-width:140px;">
+        <strong>{{ t.region }}</strong>
+        {% if t.station %}
+        <span class="muted" style="margin-left:8px;font-size:12px;">{{ t.station.station_id }}</span>
+        {% endif %}
+      </div>
+      <div style="text-align:right;min-width:160px;">
+        {% if t.status == 'done' %}
+          <span style="color:#22c55e;font-weight:600;">已完成</span>
+          {% if t.note %}
+          <p class="muted" style="font-size:12px;margin:4px 0 0;">反馈：{{ t.note }}</p>
+          {% endif %}
+        {% elif t.status == 'ongoing' %}
+          <span style="color:#3b82f6;font-weight:600;">巡护中</span>
+          <div style="margin-top:8px;">
+            <button class="btn" onclick="
+              document.getElementById('fb-h-{{ t.pk }}').style.display='block';
+              this.style.display='none';
+            ">完成反馈</button>
+          </div>
+          <div id="fb-h-{{ t.pk }}" style="display:none;margin-top:8px;text-align:left;">
+            <form method="post" action="{% url 'patrol_feedback' t.pk %}">
+              {% csrf_token %}
+              <textarea name="note" rows="2"
+                style="width:100%;margin-bottom:6px;padding:6px;border-radius:4px;border:1px solid var(--border,#ddd);"
+                placeholder="填写巡护情况反馈..."></textarea>
+              <button type="submit" class="primary-button">提交完成</button>
+            </form>
+          </div>
+        {% elif t.status == 'skipped' %}
+          <span style="color:#9ca3af;font-weight:600;">已跳过</span>
+        {% else %}
+          <span style="color:#f97316;font-weight:600;">待巡护</span>
+          <div style="margin-top:8px;">
+            <form method="post" action="{% url 'patrol_status' t.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="status" value="ongoing">
+              <button type="submit" class="primary-button">开始巡护</button>
+            </form>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+    {% if my_history_page.has_other_pages %}
+    <div style="margin-top:12px;display:flex;gap:8px;align-items:center;">
+      {% if my_history_page.has_previous %}
+      <a class="btn" href="?history_page={{ my_history_page.previous_page_number }}">上一页</a>
+      {% endif %}
+      <span class="muted" style="font-size:13px;">第 {{ my_history_page.number }} / {{ my_history_page.paginator.num_pages }} 页</span>
+      {% if my_history_page.has_next %}
+      <a class="btn" href="?history_page={{ my_history_page.next_page_number }}">下一页</a>
+      {% endif %}
+    </div>
+    {% endif %}
+    {% else %}
+    <p class="muted">暂无历史巡护记录</p>
+    {% endif %}
+  </article>
+
+</section>
+{% endif %}
+{% endblock %}

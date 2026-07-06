@@ -1,0 +1,25 @@
+{% load static %}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登录 - 鹫峰林场智能监测系统</title>
+  <link rel="stylesheet" href="{% static 'monitoring/styles.css' %}">
+</head>
+<body class="auth-page">
+  <main class="auth-panel">
+    <div>
+      <p class="eyebrow">Beijing Forestry University</p>
+      <h1>鹫峰林场智能监测系统</h1>
+    </div>
+    <form method="post" class="form-stack">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button class="primary-button" type="submit">登录系统</button>
+    </form>
+    <p class="muted">演示账号：admin / admin123456；forest_user / forest123456</p>
+    <a class="text-link" href="{% url 'register' %}">注册普通用户</a>
+  </main>
+</body>
+</html>

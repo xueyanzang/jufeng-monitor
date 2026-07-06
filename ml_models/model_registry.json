@@ -1,0 +1,143 @@
+{
+  "fire_risk_v1": {
+    "name": "传感器：火险等级评估",
+    "type": "tabular-risk",
+    "description": "基于温度、湿度、风速、PM2.5等传感器数据的加权火险评估，无需额外依赖",
+    "requires_gpu": false,
+    "thresholds": {
+      "medium": 45,
+      "high": 62,
+      "critical": 78
+    },
+    "weights": {
+      "temperature": 1.25,
+      "wind_speed": 5.5,
+      "pm25": 0.32,
+      "smoke_score": 30,
+      "humidity": -0.48,
+      "rain_mm": -4.5,
+      "soil_moisture": -0.22
+    },
+    "sample": {
+      "temperature": 35.2,
+      "humidity": 28,
+      "wind_speed": 4.1,
+      "pm25": 82,
+      "rain_mm": 0,
+      "soil_moisture": 16,
+      "smoke_score": 0.35
+    }
+  },
+  "clip_fire": {
+    "name": "图像：火灾与烟雾监控",
+    "type": "clip-image",
+    "description": "基于OpenAI CLIP ViT-B-32，用自然语言判断图片中是否有火灾或烟雾，无需任何训练数据",
+    "requires_gpu": false,
+    "model_tag": "ViT-B-32",
+    "requires": [
+      "open-clip-torch",
+      "torch"
+    ],
+    "sample": {}
+  },
+  "clip_animal": {
+    "name": "图像：野生动物识别",
+    "type": "clip-image",
+    "description": "检测野猪、鹿、鸟类、松鼠、人员等林场常见目标",
+    "requires_gpu": false,
+    "model_tag": "ViT-B-32",
+    "requires": [
+      "open-clip-torch",
+      "torch"
+    ],
+    "sample": {}
+  },
+  "clip_scene": {
+    "name": "图像：林场地形与场景分析",
+    "type": "clip-image",
+    "description": "分类森林类型：密林/步道/草地/溪流/砍伐区/道路等",
+    "requires_gpu": false,
+    "model_tag": "ViT-B-32",
+    "requires": [
+      "open-clip-torch",
+      "torch"
+    ],
+    "sample": {}
+  },
+  "clip_full": {
+    "name": "图像：全维度综合扫描",
+    "type": "clip-image",
+    "description": "同时执行火灾检测 + 动物检测 + 场景分类，一键输出完整林场分析报告",
+    "requires_gpu": false,
+    "model_tag": "ViT-B-32",
+    "requires": [
+      "open-clip-torch",
+      "torch"
+    ],
+    "sample": {}
+  },
+  "yolo_detect": {
+    "name": "图像：人员与车辆定位检测",
+    "type": "yolo-image",
+    "description": "检测图片中的人员、鸟类、车辆等80类COCO目标，返回检测框坐标和标注图片",
+    "requires_gpu": false,
+    "model_tag": "yolov8n.pt",
+    "requires": [
+      "ultralytics",
+      "torch"
+    ],
+    "sample": {}
+  },
+  "anomaly_iforest": {
+    "name": "传感器：设备异常与故障排查",
+    "type": "tabular-anomaly",
+    "description": "无监督异常检测，自动发现温度/湿度/PM2.5等传感器数据的异常模式",
+    "requires_gpu": false,
+    "requires": [
+      "scikit-learn"
+    ],
+    "sample": {
+      "sensor_data": [
+        [
+          25.0,
+          65.0,
+          50000,
+          35.0,
+          3.0,
+          1013.0
+        ],
+        [
+          26.0,
+          62.0,
+          52000,
+          32.0,
+          2.5,
+          1012.5
+        ],
+        [
+          24.5,
+          68.0,
+          48000,
+          38.0,
+          2.0,
+          1013.5
+        ]
+      ]
+    }
+  },
+  "camera_event_v1": {
+    "name": "摄像头：事件规则分类器",
+    "type": "camera-event",
+    "description": "基于烟雾评分与物种标签的规则分类器，自动判断告警等级并写入事件记录",
+    "requires_gpu": false,
+    "sample": {
+      "camera_id": "CAM-01",
+      "region": "南坡样地",
+      "species": "烟火疑似",
+      "confidence": 0.87,
+      "smoke_score": 0.73,
+      "event_type": "safety",
+      "frame_path": ""
+    }
+  }
+}

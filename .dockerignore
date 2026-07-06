@@ -1,0 +1,17 @@
+.git/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+.venv/
+db.sqlite3
+data/
+logs/
+media/
+outputs/
+release_package/
+runserver.pid
+staticfiles/
+task.pdf
+task_text.txt
+vendor/

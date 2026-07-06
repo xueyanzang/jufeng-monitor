@@ -1,0 +1,371 @@
+{% extends 'monitoring/base.html' %}
+{% load monitoring_extras %}
+{% block title %}总览 - 鹫峰林场智能监测系统{% endblock %}
+{% block page_title %}系统总览{% endblock %}
+
+{% block content %}
+
+{# ── KPI 指标卡 ── #}
+<section class="kpi-grid">
+  {% for item in kpis %}
+    <article class="metric-card">
+      <div class="stat-icon {{ item.color }}">
+        <i class="bi {{ item.icon }}"></i>
+      </div>
+      <div class="stat-body">
+        <span>{{ item.label }}</span>
+        <strong>{{ item.value }}</strong>
+        <small>{{ item.hint }}</small>
+      </div>
+    </article>
+  {% endfor %}
+</section>
+
+{# ── 监测站分布地图（紧跟 KPI，作为页面核心视图） ── #}
+<article class="panel wide map-panel" id="map-panel" style="margin-bottom:20px;">
+  <div class="panel-head">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <h2 style="margin:0;"><i class="bi bi-geo-alt-fill" style="color:#6BBF9A;"></i>监测站实时分布</h2>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#6BBF9A;"><span style="width:9px;height:9px;border-radius:50%;background:#6BBF9A;display:inline-block;"></span>正常</span>
+        <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#F59E0B;"><span style="width:9px;height:9px;border-radius:50%;background:#F59E0B;display:inline-block;"></span>中风险</span>
+        <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#E07090;"><span style="width:9px;height:9px;border-radius:50%;background:#E07090;display:inline-block;"></span>高风险</span>
+      </div>
+    </div>
+    <button id="map-expand-btn" title="全屏展开"
+      style="background:none;border:1px solid #e0e6ed;border-radius:6px;padding:5px 10px;cursor:pointer;color:#5a7a99;font-size:13px;display:flex;align-items:center;gap:5px;transition:background .15s;">
+      <i class="bi bi-arrows-fullscreen"></i> 展开
+    </button>
+  </div>
+  <div id="station-map" style="height:460px;border-radius:8px;overflow:hidden;transition:height .3s ease;"></div>
+</article>
+
+{# 全屏遮罩 #}
+<div id="map-overlay" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:999;backdrop-filter:blur(2px);"></div>
+
+{% if role_name != '普通用户' %}
+<section class="content-grid">
+
+  {# ── 数据文件概况 ── #}
+  <article class="panel wide">
+    <div class="panel-head">
+      <h2><i class="bi bi-hdd-network"></i>数据文件概况</h2>
+      <a class="text-link" href="{% url 'hdfs_browser' %}"><i class="bi bi-arrow-right-circle"></i> 管理文件</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>文件名称</th><th>数据类型</th><th>文件大小</th></tr>
+        </thead>
+        <tbody>
+          {% for file in files %}
+            <tr>
+              <td>{{ file.path|basename }}</td>
+              <td>{{ file.content_type|content_type_label }}</td>
+              <td>{{ file.size|bytes_human }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="3" class="muted" style="text-align:center;padding:20px;">暂无数据文件</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+
+  {# ── 近期分析记录 ── #}
+  <article class="panel">
+    <div class="panel-head">
+      <h2><i class="bi bi-diagram-3"></i>近期分析记录</h2>
+      <a class="text-link" href="{% url 'processing' %}">查看全部</a>
+    </div>
+    <div class="timeline">
+      {% for run in recent_runs %}
+        <div>
+          <strong>{{ run.job_name }}</strong>
+          <span>{{ run.duration_ms|ms_to_human }} · 处理 {{ run.record_count|intcomma }} 条记录</span>
+        </div>
+      {% empty %}
+        <p class="muted" style="font-size:13px;padding:12px 0;">尚未运行分析任务</p>
+      {% endfor %}
+    </div>
+  </article>
+
+  {# ── 近期智能识别 ── #}
+  <article class="panel">
+    <div class="panel-head">
+      <h2><i class="bi bi-cpu"></i>近期智能识别</h2>
+      <a class="text-link" href="{% url 'ai_lab' %}">进入识别</a>
+    </div>
+    <div class="timeline">
+      {% for item in recent_ai %}
+        <div{% if item.label == '烟火疑似' %} class="alert-row"{% endif %}>
+          <strong>
+            {% if item.label == '烟火疑似' %}⚠ {% endif %}
+            {{ item.label }}
+          </strong>
+          <span>{{ item.model_name }} · 置信度 {{ item.score|floatformat:2 }}</span>
+        </div>
+      {% empty %}
+        <p class="muted" style="font-size:13px;padding:12px 0;">尚未产生识别记录</p>
+      {% endfor %}
+    </div>
+  </article>
+
+</section>
+{% endif %}
+
+{# ── 烟火告警横幅 ── #}
+{% if smoke_alerts %}
+<div class="smoke-banner">
+  ⚠ 检测到烟火疑似事件！最近：{{ smoke_alerts.0.region }} · {{ smoke_alerts.0.camera_id }} ·
+  置信度 {{ smoke_alerts.0.confidence }}  —  <a class="text-link" href="{% url 'ai_lab' %}">前往查看</a>
+</div>
+{% endif %}
+
+{# ── 近期火险预警表 ── #}
+{% if fire_alerts %}
+<article class="panel wide" style="margin-top:0;">
+  <div class="panel-head">
+    <h2><i class="bi bi-fire" style="color:#E07090;"></i>近期火险预警</h2>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>站点</th><th>区域</th><th>火险指数</th><th>等级</th><th>时间</th></tr>
+      </thead>
+      <tbody>
+        {% for a in fire_alerts %}
+          <tr class="{% if a.fire_risk >= 70 %}row-danger{% elif a.fire_risk >= 55 %}row-warn{% endif %}">
+            <td>{{ a.station_id }}</td>
+            <td>{{ a.region }}</td>
+            <td><strong>{{ a.fire_risk }}</strong></td>
+            <td>
+              {% if a.fire_risk >= 70 %}
+                <span class="badge badge-danger">{{ a.alert_level }}</span>
+              {% elif a.fire_risk >= 55 %}
+                <span class="badge badge-warn">{{ a.alert_level }}</span>
+              {% else %}
+                <span class="badge badge-low">{{ a.alert_level }}</span>
+              {% endif %}
+            </td>
+            <td style="color:#8A8A8A;font-size:12px;">{{ a.timestamp }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</article>
+{% endif %}
+
+{# ── 告警记录面板（安全/管理角色可见） ── #}
+{% if recent_alerts %}
+<article class="panel wide" style="margin-top:0;">
+  <div class="panel-head">
+    <h2><i class="bi bi-bell-fill" style="color:#E07090;"></i>最近告警记录</h2>
+    <a class="text-link" href="{% url 'export_alerts_csv' %}">
+      <i class="bi bi-download"></i> 导出 CSV
+    </a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>时间</th><th>等级</th><th>来源</th><th>站点</th><th>描述</th></tr>
+      </thead>
+      <tbody>
+        {% for alert in recent_alerts %}
+          <tr class="{% if alert.alert_level == '高风险' %}row-danger{% elif alert.alert_level == '中风险' %}row-warn{% endif %}">
+            <td style="color:#8A8A8A;font-size:12px;white-space:nowrap;">
+              {{ alert.created_at|date:"m-d H:i" }}
+            </td>
+            <td>
+              {% if alert.alert_level == '高风险' %}
+                <span class="badge badge-danger">{{ alert.alert_level }}</span>
+              {% else %}
+                <span class="badge badge-warn">{{ alert.alert_level }}</span>
+              {% endif %}
+            </td>
+            <td style="font-size:12px;">
+              {% if alert.source == 'camera' %}📷 摄像头
+              {% elif alert.source == 'api' %}🔌 API推送
+              {% else %}🌡️ 传感器{% endif %}
+            </td>
+            <td style="font-size:12px;">{{ alert.station.station_id|default:"—" }}</td>
+            <td style="font-size:12px;color:#555;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+              {{ alert.message }}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</article>
+{% endif %}
+
+{# ── 公开概况卡 ── #}
+{% if public_card %}
+<article class="panel wide" style="margin-top:0;">
+  <div class="panel-head">
+    <h2><i class="bi bi-tree" style="color:#6BBF9A;"></i>鹫峰林场今日概况</h2>
+  </div>
+  <div class="kpi-grid">
+    <article class="metric-card">
+      <div class="stat-icon green"><i class="bi bi-thermometer"></i></div>
+      <div class="stat-body">
+        <span>近 7 天均温</span>
+        <strong>{{ public_card.avg_temp }} ℃</strong>
+      </div>
+    </article>
+    <article class="metric-card">
+      <div class="stat-icon blue"><i class="bi bi-wind"></i></div>
+      <div class="stat-body">
+        <span>近 7 天 PM2.5</span>
+        <strong>{{ public_card.avg_pm25 }} μg/m³</strong>
+      </div>
+    </article>
+    <article class="metric-card">
+      <div class="stat-icon orange"><i class="bi bi-shield-check"></i></div>
+      <div class="stat-body">
+        <span>生态状态</span>
+        <strong style="font-size:18px;">{{ public_card.alert_summary }}</strong>
+      </div>
+    </article>
+  </div>
+</article>
+{% endif %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+(function () {
+  var stations = {{ station_map_json|safe }};
+  var colorMap = { '高风险': '#E07090', '中风险': '#F59E0B', '低风险': '#60A5FA', '正常': '#6BBF9A' };
+
+  // ── 初始化地图 ──────────────────────────────────────────
+  var map = L.map('station-map', { zoomControl: true });
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors',
+    maxZoom: 18,
+  }).addTo(map);
+
+  var bounds = [];
+  stations.forEach(function (st) {
+    if (!st.lat || !st.lng) return;
+    bounds.push([st.lat, st.lng]);
+    var color = colorMap[st.alert_level] || '#6BBF9A';
+
+    // 外圈光晕（高风险站点额外加脉冲感）
+    if (st.alert_level === '高风险') {
+      L.circleMarker([st.lat, st.lng], {
+        radius: 18, fillColor: color, color: color,
+        weight: 1, opacity: 0.25, fillOpacity: 0.15,
+      }).addTo(map);
+    }
+
+    L.circleMarker([st.lat, st.lng], {
+      radius: 11,
+      fillColor: color,
+      color: '#fff',
+      weight: 2.5,
+      opacity: 1,
+      fillOpacity: 0.9,
+    })
+    .addTo(map)
+    .bindPopup(
+      '<div style="width:210px;font-family:inherit;font-size:13px;line-height:1.6;">' +
+        '<div style="font-size:15px;font-weight:700;color:#1a2e22;margin-bottom:2px;">' + st.name + '</div>' +
+        '<div style="font-size:11px;color:#999;margin-bottom:10px;letter-spacing:.02em;">' + st.station_id + ' &nbsp;·&nbsp; ' + st.region + '</div>' +
+        '<div style="background:#f7faf8;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:7px;">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+            '<span style="color:#888;font-size:12px;">火险指数</span>' +
+            '<span>' +
+              '<b style="color:' + color + ';font-size:16px;margin-right:5px;">' + st.fire_risk + '</b>' +
+              '<span style="background:' + color + ';color:#fff;border-radius:4px;padding:1px 7px;font-size:11px;font-weight:600;">' + st.alert_level + '</span>' +
+            '</span>' +
+          '</div>' +
+          '<div style="height:1px;background:rgba(0,0,0,.06);"></div>' +
+          '<div style="display:flex;justify-content:space-between;">' +
+            '<span style="color:#888;font-size:12px;">温度</span>' +
+            '<span style="font-weight:600;color:#333;">' + st.temperature + ' ℃</span>' +
+          '</div>' +
+          '<div style="display:flex;justify-content:space-between;">' +
+            '<span style="color:#888;font-size:12px;">湿度</span>' +
+            '<span style="font-weight:600;color:#333;">' + st.humidity + ' %</span>' +
+          '</div>' +
+        '</div>' +
+      '</div>',
+      { maxWidth: 250, minWidth: 220 }
+    );
+  });
+
+  if (bounds.length) {
+    map.fitBounds(bounds, { padding: [40, 40] });
+  } else {
+    map.setView([40.055, 116.082], 13);
+  }
+
+  // ── 全屏展开 / 收起 ──────────────────────────────────────
+  var panel   = document.getElementById('map-panel');
+  var mapDiv  = document.getElementById('station-map');
+  var overlay = document.getElementById('map-overlay');
+  var btn     = document.getElementById('map-expand-btn');
+  var expanded = false;
+
+  function expand() {
+    expanded = true;
+    overlay.style.display = 'block';
+    panel.style.cssText += [
+      'position:fixed',
+      'inset:24px',
+      'z-index:1000',
+      'margin:0',
+      'border-radius:12px',
+      'box-shadow:0 24px 64px rgba(0,0,0,.35)',
+      'display:flex',
+      'flex-direction:column',
+    ].join(';');
+    mapDiv.style.height = 'calc(100% - 56px)';
+    btn.innerHTML = '<i class="bi bi-fullscreen-exit"></i> 收起';
+    setTimeout(function () { map.invalidateSize(); }, 50);
+  }
+
+  function collapse() {
+    expanded = false;
+    overlay.style.display = 'none';
+    panel.style.position   = '';
+    panel.style.inset      = '';
+    panel.style.zIndex     = '';
+    panel.style.margin     = '';
+    panel.style.borderRadius = '';
+    panel.style.boxShadow  = '';
+    panel.style.display    = '';
+    panel.style.flexDirection = '';
+    mapDiv.style.height = '460px';
+    btn.innerHTML = '<i class="bi bi-arrows-fullscreen"></i> 展开';
+    setTimeout(function () { map.invalidateSize(); }, 50);
+  }
+
+  btn.addEventListener('click', function () {
+    expanded ? collapse() : expand();
+  });
+  overlay.addEventListener('click', collapse);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && expanded) collapse();
+  });
+
+  // ── KPI 自动轮询（60s） ───────────────────────────────────
+  setInterval(function () {
+    fetch(window.location.href)
+      .then(function (r) { return r.text(); })
+      .then(function (html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        var n = doc.querySelector('.kpi-grid');
+        var c = document.querySelector('.kpi-grid');
+        if (n && c) c.innerHTML = n.innerHTML;
+      })
+      .catch(function () {});
+  }, 60000);
+})();
+</script>
+{% endblock %}
+
+{% endblock %}

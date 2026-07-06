@@ -1,0 +1,253 @@
+{% load static %}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}鹫峰林场智能监测系统{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'monitoring/styles.css' %}">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+  <!-- ══ 侧边栏：大类导航（支持收缩） ══ -->
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="{% url 'dashboard' %}">
+      <span class="brand-mark"><i class="bi bi-tree"></i></span>
+      <span class="brand-text">
+        <strong>鹫峰林场</strong>
+        <small>智能监测系统</small>
+      </span>
+    </a>
+
+    <!-- 大类导航菜单 -->
+    <nav class="nav-categories">
+      <!-- 1. 监测总览（全角色） -->
+      <a href="{% url 'dashboard' %}" class="nav-category" data-category="overview" title="监测总览">
+        <i class="bi bi-speedometer2"></i>
+        <span class="nav-label">监测总览</span>
+      </a>
+
+      <!-- 2. 生态监测（全角色） -->
+      <a href="{% url 'analytics' %}" class="nav-category" data-category="ecology" title="生态监测">
+        <i class="bi bi-leaf"></i>
+        <span class="nav-label">生态监测</span>
+      </a>
+
+      <!-- 3. 数据管理（管理员/林场管理员/巡护员/科研） -->
+      {% if role_name == '系统管理员' or role_name == '林场管理员' or role_name == '安全巡护员' or role_name == '科研人员' %}
+      <a href="{% url 'sensor_data' %}" class="nav-category" data-category="data" title="数据管理">
+        <i class="bi bi-hdd-rack"></i>
+        <span class="nav-label">数据管理</span>
+      </a>
+      {% endif %}
+
+      <!-- 4. 巡护安防（管理员/林场管理员/巡护员，科研隐藏） -->
+      {% if role_name == '系统管理员' or role_name == '林场管理员' or role_name == '安全巡护员' %}
+      <a href="{% url 'patrol_tasks' %}" class="nav-category" data-category="patrol" title="巡护安防">
+        <i class="bi bi-shield-check"></i>
+        <span class="nav-label">巡护安防</span>
+      </a>
+      {% endif %}
+
+      <!-- 5. 系统管理（管理员/林场管理员） -->
+      {% if role_name == '系统管理员' or role_name == '林场管理员' %}
+      <a href="{% url 'tuning' %}" class="nav-category" data-category="system" title="系统管理">
+        <i class="bi bi-gear-wide-connected"></i>
+        <span class="nav-label">系统管理</span>
+      </a>
+      {% endif %}
+    </nav>
+
+    <!-- 侧边栏收缩按钮 -->
+    <div class="sidebar-footer">
+      <button class="sidebar-toggle" id="sidebarToggle" title="切换侧边栏">
+        <i class="bi bi-chevron-left"></i>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ══ 主内容 ══ -->
+  <main class="app-shell">
+
+    <!-- 顶部栏 -->
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">{% block eyebrow %}Forest Big Data{% endblock %}</p>
+        <h1>{% block page_title %}系统总览{% endblock %}</h1>
+      </div>
+      <div class="user-box">
+        <span><i class="bi bi-person-circle" style="color:#6BBF9A;margin-right:4px;"></i>{{ request.user.username }}</span>
+        <span class="role-badge">{{ role_name }}</span>
+        {% if role_name == '系统管理员' %}<span class="chip">{{ backend_status.backend }}</span>{% endif %}
+        <span style="color:#A8A8A8;font-size:12px;">{{ now_label }}</span>
+        <form action="{% url 'logout' %}" method="post" style="margin:0;">
+          {% csrf_token %}
+          <button class="ghost-button" type="submit"><i class="bi bi-box-arrow-right"></i>退出登录</button>
+        </form>
+      </div>
+    </header>
+
+    <!-- 快捷入口条：根据激活的大类动态显示 -->
+    <div class="quick-nav-wrapper">
+      <div class="quick-nav-bar" id="quickNavBar">
+      <!-- 监测总览激活时 -->
+      {% if request.path == '/' %}
+        <a href="{% url 'dashboard' %}" class="quick-btn active" title="系统总览">
+          <i class="bi bi-speedometer2"></i> 系统总览
+        </a>
+        {% if role_name == '系统管理员' or role_name == '林场管理员' %}
+        <a href="{% url 'daily_briefing' %}" class="quick-btn" title="每日简报">
+          <i class="bi bi-journal-text"></i> 每日简报
+        </a>
+        {% endif %}
+        <a href="{% url 'analytics' %}" class="quick-btn" title="生态监测分析">
+          <i class="bi bi-bar-chart-line"></i> 生态监测分析
+        </a>
+      <!-- 生态监测激活时 -->
+      {% elif '/analytics/' in request.path or '/species-timeline/' in request.path or '/camera-events/' in request.path or '/ai/' in request.path %}
+        <a href="{% url 'species_timeline' %}" class="quick-btn {% if 'species-timeline' in request.path %}active{% endif %}" title="物种活动记录">
+          <i class="bi bi-calendar3"></i> 物种活动记录
+        </a>
+        {% if role_name != '科研人员' %}
+        <a href="{% url 'camera_events' %}" class="quick-btn {% if 'camera-events' in request.path %}active{% endif %}" title="摄像头事件录入">
+          <i class="bi bi-camera-video"></i> 摄像头事件录入
+        </a>
+        {% endif %}
+        {% if role_name != '安全巡护员' %}
+        <a href="{% url 'ai_lab' %}" class="quick-btn {% if '/ai/' in request.path %}active{% endif %}" title="智能分析识别">
+          <i class="bi bi-cpu"></i> 智能分析识别
+        </a>
+        {% endif %}
+      <!-- 数据管理激活时 -->
+      {% elif '/sensor-data/' in request.path or '/hdfs/' in request.path or '/processing/' in request.path %}
+        <a href="{% url 'sensor_data' %}" class="quick-btn {% if 'sensor-data' in request.path %}active{% endif %}" title="传感器数据录入">
+          <i class="bi bi-thermometer-half"></i> 传感器数据录入
+        </a>
+        {% if role_name == '系统管理员' or role_name == '林场管理员' or role_name == '科研人员' %}
+        <a href="{% url 'hdfs_browser' %}" class="quick-btn {% if 'hdfs' in request.path %}active{% endif %}" title="数据文件管理">
+          <i class="bi bi-hdd-network"></i> 数据文件管理
+        </a>
+        <a href="{% url 'processing' %}" class="quick-btn {% if 'processing' in request.path %}active{% endif %}" title="数据分析中心">
+          <i class="bi bi-diagram-3"></i> 数据分析中心
+        </a>
+        {% endif %}
+      <!-- 巡护安防激活时 -->
+      {% elif '/patrol/' in request.path %}
+        <a href="{% url 'patrol_tasks' %}" class="quick-btn active" title="巡护任务安排">
+          <i class="bi bi-shield-check"></i> 巡护任务安排
+        </a>
+      <!-- 系统管理激活时 -->
+      {% elif '/tuning/' in request.path or '/integration/' in request.path or '/api/status/' in request.path or '/admin/' in request.path or '/briefing/' in request.path %}
+        <a href="{% url 'tuning' %}" class="quick-btn {% if 'tuning' in request.path %}active{% endif %}" title="系统性能调优">
+          <i class="bi bi-sliders"></i> 系统性能调优
+        </a>
+        {% if role_name == '系统管理员' %}
+        <a href="{% url 'integration' %}" class="quick-btn {% if 'integration' in request.path %}active{% endif %}" title="系统自检报告">
+          <i class="bi bi-check2-all"></i> 系统自检报告
+        </a>
+        <a href="{% url 'api_status' %}" class="quick-btn {% if 'api/status' in request.path %}active{% endif %}" title="系统运行状态">
+          <i class="bi bi-activity"></i> 系统运行状态
+        </a>
+        <a href="/admin/" class="quick-btn {% if '/admin/' in request.path %}active{% endif %}" title="后台管理">
+          <i class="bi bi-gear-wide-connected"></i> 后台管理
+        </a>
+        {% endif %}
+      {% endif %}
+      </div><!-- /quick-nav-bar -->
+    </div><!-- /quick-nav-wrapper -->
+
+
+    <div class="content">
+
+      {% if messages %}
+        <div class="message-list" style="margin-bottom:16px;">
+          {% for message in messages %}
+            <p class="message {{ message.tags }}">
+              {% if message.tags == 'success' %}<i class="bi bi-check-circle-fill" style="margin-right:6px;"></i>
+              {% elif message.tags == 'error' %}<i class="bi bi-exclamation-triangle-fill" style="margin-right:6px;"></i>
+              {% elif message.tags == 'warning' %}<i class="bi bi-exclamation-circle-fill" style="margin-right:6px;"></i>
+              {% else %}<i class="bi bi-info-circle-fill" style="margin-right:6px;"></i>{% endif %}
+              {{ message }}
+            </p>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% block content %}{% endblock %}
+
+    </div><!-- /content -->
+
+  </main><!-- /app-shell -->
+
+  <!-- 侧边栏收缩、大类激活、快捷入口条管理 -->
+  <script>
+    (function () {
+      var cur = window.location.pathname;
+
+      // ═══ 1. 侧边栏收缩功能（localStorage 持久化）
+      var sidebar = document.getElementById('sidebar');
+      var sidebarToggle = document.getElementById('sidebarToggle');
+      var isCollapsed = localStorage.getItem('sidebar-collapsed') === 'true';
+
+      function updateSidebarState(collapsed) {
+        if (collapsed) {
+          sidebar.classList.add('collapsed');
+          localStorage.setItem('sidebar-collapsed', 'true');
+        } else {
+          sidebar.classList.remove('collapsed');
+          localStorage.setItem('sidebar-collapsed', 'false');
+        }
+      }
+
+      // 初始化侧边栏状态
+      updateSidebarState(isCollapsed);
+
+      // 切换侧边栏按钮事件
+      sidebarToggle.addEventListener('click', function () {
+        isCollapsed = !isCollapsed;
+        updateSidebarState(isCollapsed);
+      });
+
+      // ═══ 2. 大类激活状态判断
+      var categories = {
+        'overview': ['/'],
+        'ecology': ['/analytics/', '/species-timeline/', '/camera-events/', '/ai/'],
+        'data': ['/sensor-data/', '/hdfs/', '/processing/'],
+        'patrol': ['/patrol/'],
+        'system': ['/tuning/', '/integration/', '/api/status/', '/admin/', '/briefing/']
+      };
+
+      function getActiveCategory() {
+        for (var cat in categories) {
+          var paths = categories[cat];
+          for (var i = 0; i < paths.length; i++) {
+            var path = paths[i];
+            if (cur === path || (path !== '/' && cur.startsWith(path))) {
+              return cat;
+            }
+          }
+        }
+        return 'overview'; // 默认
+      }
+
+      var activeCategory = getActiveCategory();
+
+      // 高亮激活的大类
+      document.querySelectorAll('.nav-categories a').forEach(function (a) {
+        if (a.dataset.category === activeCategory) {
+          a.classList.add('active');
+        }
+      });
+
+    })();
+  </script>
+
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

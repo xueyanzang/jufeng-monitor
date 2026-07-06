@@ -1,0 +1,46 @@
+{% extends 'monitoring/base.html' %}
+{% block title %}性能调优 - 鹫峰林场智能监测系统{% endblock %}
+{% block page_title %}Hadoop 参数调优{% endblock %}
+{% block content %}
+<section class="content-grid">
+  <article class="panel wide">
+    <div class="panel-head"><h2>调优实验</h2></div>
+    <form method="get" class="filter-bar" id="records">
+      <input name="keyword" type="text" placeholder="参数名称关键词" value="{{ f_keyword }}">
+      <button type="submit" class="btn">搜索</button>
+      {% if filter_qs %}<a href="?" class="btn btn-ghost">清除</a>{% endif %}
+    </form>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>参数</th><th>基线</th><th>调优值</th><th>基线耗时</th><th>调优耗时</th><th>提升</th><th>结论</th></tr></thead>
+        <tbody>
+          {% for item in experiments %}
+            <tr>
+              <td>{{ item.parameter }}</td>
+              <td>{{ item.baseline_value }}</td>
+              <td>{{ item.tuned_value }}</td>
+              <td>{{ item.baseline_metric }}</td>
+              <td>{{ item.tuned_metric }}</td>
+              {% if item.improvement > 0 %}
+              <td style="color:#2e7d32;font-weight:600">+{{ item.improvement|floatformat:1 }}%</td>
+              {% else %}
+              <td style="color:#c62828;font-weight:600">{{ item.improvement|floatformat:1 }}%</td>
+              {% endif %}
+              <td>{{ item.conclusion }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <nav class="pagination" style="margin-top:10px; display:flex; align-items:center; gap:10px;">
+      {% if experiments_page.has_previous %}
+        <a class="btn" href="?{% if filter_qs %}{{ filter_qs }}&{% endif %}experiments_page={{ experiments_page.previous_page_number }}#records">← 上一页</a>
+      {% endif %}
+      <span class="muted">第 {{ experiments_page.number }} / {{ experiments_page.paginator.num_pages }} 页</span>
+      {% if experiments_page.has_next %}
+        <a class="btn" href="?{% if filter_qs %}{{ filter_qs }}&{% endif %}experiments_page={{ experiments_page.next_page_number }}#records">下一页 →</a>
+      {% endif %}
+    </nav>
+  </article>
+</section>
+{% endblock %}

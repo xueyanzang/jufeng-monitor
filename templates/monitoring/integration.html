@@ -1,0 +1,53 @@
+{% extends 'monitoring/base.html' %}
+{% block title %}联调测试 - 鹫峰林场智能监测系统{% endblock %}
+{% block page_title %}联调测试记录{% endblock %}
+{% block content %}
+<section class="content-grid">
+  <article class="panel wide">
+    <div class="panel-head"><h2>模块联调</h2></div>
+    <form method="get" class="filter-bar" id="records">
+      <input name="keyword" type="text" placeholder="模块 / 问题关键词" value="{{ f_keyword }}">
+      <select name="result">
+        <option value="">全部结果</option>
+        <option value="通过" {% if f_result == '通过' %}selected{% endif %}>通过</option>
+        <option value="失败" {% if f_result == '失败' %}selected{% endif %}>失败</option>
+      </select>
+      <button type="submit" class="btn">搜索</button>
+      {% if filter_qs %}<a href="?" class="btn btn-ghost">清除</a>{% endif %}
+    </form>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>模块</th><th>负责人</th><th>结果</th><th>问题</th><th>处理</th></tr></thead>
+        <tbody>
+          {% for item in events_page.object_list %}
+            <tr>
+              <td>{{ item.module }}</td>
+              <td>{{ item.owner_name }}</td>
+              <td>
+                {% if item.result == '通过' %}
+                  <span class="badge badge-ok">通过</span>
+                {% elif item.result == '失败' %}
+                  <span class="badge badge-fail">失败</span>
+                {% else %}
+                  {{ item.result }}
+                {% endif %}
+              </td>
+              <td>{{ item.issue }}</td>
+              <td>{{ item.solution }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <nav class="pagination" style="margin-top:10px; display:flex; align-items:center; gap:10px;">
+      {% if events_page.has_previous %}
+        <a class="btn" href="?{% if filter_qs %}{{ filter_qs }}&{% endif %}events_page={{ events_page.previous_page_number }}#records">← 上一页</a>
+      {% endif %}
+      <span class="muted">第 {{ events_page.number }} / {{ events_page.paginator.num_pages }} 页</span>
+      {% if events_page.has_next %}
+        <a class="btn" href="?{% if filter_qs %}{{ filter_qs }}&{% endif %}events_page={{ events_page.next_page_number }}#records">下一页 →</a>
+      {% endif %}
+    </nav>
+  </article>
+</section>
+{% endblock %}

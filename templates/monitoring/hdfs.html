@@ -1,0 +1,340 @@
+{% extends 'monitoring/base.html' %}
+{% load monitoring_extras %}
+{% block title %}HDFS 数据 - 鹫峰林场智能监测系统{% endblock %}
+{% block page_title %}HDFS 数据中枢{% endblock %}
+
+{% block content %}
+
+{% if role_name == '普通用户' %}
+{# ── 普通用户：数据概览卡片 ── #}
+<section class="kpi-grid">
+  {% for card in data_summary %}
+    <article class="metric-card">
+      <span>{{ card.icon }} {{ card.name }}</span>
+      <small>{{ card.desc }}</small>
+    </article>
+  {% endfor %}
+</section>
+
+{% else %}
+{# ══════════════════════════════════════════════════════════════ #}
+{#  具备 HDFS 权限的角色：完整数据中枢                            #}
+{# ══════════════════════════════════════════════════════════════ #}
+
+{# ── ㈠ 数据概览卡片 ── #}
+<section class="kpi-grid">
+  <article class="metric-card">
+    <span class="stat-icon green"><i class="bi bi-database"></i></span>
+    <div class="stat-body">
+      <span>原始数据文件</span>
+      <strong>{{ overview.raw_count }} 个</strong>
+      <small>/raw/ 目录 · 合计 {{ overview.raw_size }}</small>
+    </div>
+  </article>
+
+  <article class="metric-card">
+    <span class="stat-icon blue"><i class="bi bi-bar-chart"></i></span>
+    <div class="stat-body">
+      <span>分析结果文件</span>
+      <strong>{{ overview.output_count }} 个</strong>
+      <small>/outputs/mapreduce · 每日气象、火险、物种等</small>
+    </div>
+  </article>
+
+  <article class="metric-card">
+    <span class="stat-icon orange"><i class="bi bi-arrow-repeat"></i></span>
+    <div class="stat-body">
+      <span>数据库同步状态</span>
+      <strong>{{ overview.sensor_db }} 条</strong>
+      <small>传感器记录 · 摄像头 {{ overview.camera_db }} 条</small>
+    </div>
+  </article>
+
+  {% if overview.doc_count > 0 %}
+  <article class="metric-card">
+    <span class="stat-icon purple"><i class="bi bi-file-earmark-text"></i></span>
+    <div class="stat-body">
+      <span>研究文档</span>
+      <strong>{{ overview.doc_count }} 个</strong>
+      <small>/docs/ 目录</small>
+    </div>
+  </article>
+  {% endif %}
+</section>
+
+{# ── ㈡ 搜索 + 筛选标签 ── #}
+<div class="hdfs-toolbar">
+  <form method="get" class="hdfs-search-form">
+    <i class="bi bi-search"></i>
+    <input type="search" name="search" value="{{ search }}" placeholder="搜索文件名或路径…">
+    {% if search %}<a href="?filter={{ filter }}" class="btn-ghost" style="font-size:12px; padding:4px 10px;">✕ 清除</a>{% endif %}
+  </form>
+  <div class="hdfs-filter-tabs">
+    <a href="?{% if search %}search={{ search }}&{% endif %}filter=all"   class="filter-tab {% if filter == 'all' or not filter %}active{% endif %}">📋 全部</a>
+    <a href="?{% if search %}search={{ search }}&{% endif %}filter=raw"   class="filter-tab {% if filter == 'raw' %}active{% endif %}">📡 原始数据</a>
+    <a href="?{% if search %}search={{ search }}&{% endif %}filter=output" class="filter-tab {% if filter == 'output' %}active{% endif %}">📊 分析结果</a>
+    <a href="?{% if search %}search={{ search }}&{% endif %}filter=manual" class="filter-tab {% if filter == 'manual' %}active{% endif %}">📄 研究文档</a>
+  </div>
+</div>
+
+{# ── ㈢ 业务场景上传入口（三列并排） ── #}
+<section class="upload-grid">
+  {# ── 气象观测数据 ── #}
+  <article class="panel upload-card">
+    <div class="upload-card__icon">📡</div>
+    <h3>导入气象观测数据</h3>
+    <p class="muted">科研人员从气象局获取补充观测数据（CSV），导入 HDFS 用于后续 MapReduce 分析。</p>
+    <p class="upload-card__target">目标用户：科研人员、林场管理员</p>
+    <form method="post" enctype="multipart/form-data" class="upload-inline-form">
+      {% csrf_token %}
+      <input type="hidden" name="form_kind" value="weather">
+      <input type="hidden" name="data_type" value="weather">
+      <label class="file-pick">
+        <i class="bi bi-cloud-upload"></i> 选择 CSV
+        <input type="file" name="file" accept=".csv" onchange="this.form.submit()">
+      </label>
+    </form>
+    <small class="upload-note">必选列：timestamp、station_id、temperature、humidity、pm25</small>
+  </article>
+
+  {# ── 摄像头标注数据 ── #}
+  <article class="panel upload-card">
+    <div class="upload-card__icon">📷</div>
+    <h3>上传摄像头标注数据</h3>
+    <p class="muted">AI 工程师补充标注好的摄像头识别结果（CSV），扩充物种识别的数据基础。</p>
+    <p class="upload-card__target">目标用户：科研人员、系统管理员</p>
+    <form method="post" enctype="multipart/form-data" class="upload-inline-form">
+      {% csrf_token %}
+      <input type="hidden" name="form_kind" value="camera">
+      <input type="hidden" name="data_type" value="camera">
+      <label class="file-pick">
+        <i class="bi bi-cloud-upload"></i> 选择 CSV
+        <input type="file" name="file" accept=".csv" onchange="this.form.submit()">
+      </label>
+    </form>
+    <small class="upload-note">必选列：timestamp、camera_id、species、confidence、event_type</small>
+  </article>
+
+  {# ── 研究文档 ── #}
+  <article class="panel upload-card">
+    <div class="upload-card__icon">📄</div>
+    <h3>上传研究文档</h3>
+    <p class="muted">科研人员上传实验报告、论文数据、分析脚本等通用文件。</p>
+    <p class="upload-card__target">目标用户：科研人员</p>
+    <form method="post" enctype="multipart/form-data" class="upload-inline-form">
+      {% csrf_token %}
+      <input type="hidden" name="form_kind" value="document">
+      <input type="hidden" name="data_type" value="document">
+      <label class="file-pick">
+        <i class="bi bi-cloud-upload"></i> 选择文件
+        <input type="file" name="file" onchange="this.form.submit()">
+      </label>
+    </form>
+    <small class="upload-note">支持任意类型文件，上传至 /docs/ 目录</small>
+  </article>
+</section>
+
+{# ── ㈣ 文件列表（三组独立分页，每页 20 条） ── #}
+
+{% if total_count == 0 %}
+<article class="panel wide">
+  <div class="empty-state">
+    <span style="font-size:48px;">📭</span>
+    <h3>暂无文件</h3>
+    <p class="muted">
+      {% if search %}
+      未找到匹配 "{{ search }}" 的文件，<a href="?filter=all">查看全部</a>
+      {% else %}
+      HDFS 中暂无文件，请先上传原始数据或运行 MapReduce 作业。
+      {% endif %}
+    </p>
+  </div>
+</article>
+{% endif %}
+
+{# ── 批量删除表单（跨组、跨页共用，localStorage 持久化选中项） ── #}
+{% if can_delete and total_count > 0 %}
+<form method="post" id="batch-delete-form" style="display:none;" onsubmit="return submitBatchDelete()">
+  {% csrf_token %}
+  <input type="hidden" name="form_kind" value="batch_delete">
+  <div id="batch-hidden-fields"></div>
+  <div id="batch-delete-bar" class="batch-delete-bar">
+    <span class="muted" id="batch-count">已选 0 个文件</span>
+    <button type="submit" class="danger-button" onclick="return confirm('确定要删除选中的文件吗？此操作不可恢复。')">
+      <i class="bi bi-trash"></i> 批量删除
+    </button>
+    <button type="button" class="btn-ghost" onclick="clearAllChecks()">取消选择</button>
+  </div>
+</form>
+{% endif %}
+
+{% for gp_key, gp in group_pages.items %}
+  {% if gp.count > 0 %}
+  {% with meta=gp.meta page_obj=gp.page_obj %}
+  <article class="panel wide group-panel" id="group-{{ gp_key }}">
+    <div class="panel-head">
+      <h2>{{ meta.icon }} {{ meta.title }}</h2>
+      <span class="chip">{{ gp.count }} 个文件{% if gp.count != page_obj.paginator.count %}（筛选后）{% endif %}</span>
+    </div>
+    <p class="muted group-desc">{{ meta.desc }}</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            {% if can_delete %}<th style="width:36px;"><input type="checkbox" class="group-select-all" data-group="{{ gp_key }}" onchange="toggleGroup(this, '{{ gp_key }}')" title="全选本组"></th>{% endif %}
+            <th>文件名</th>
+            <th>路径</th>
+            <th>业务说明</th>
+            <th>类型</th>
+            <th>大小</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for file in page_obj.object_list %}
+          <tr>
+            {% if can_delete %}
+            <td><input type="checkbox" value="{{ file.path }}" class="file-check" data-group="{{ gp_key }}" onchange="onCheckToggle(this)"></td>
+            {% endif %}
+            <td><strong>{{ file.filename }}</strong></td>
+            <td><code>{{ file.dir_path }}</code></td>
+            <td>
+              {% if file.business_label %}
+                <span class="business-label">{{ file.business_label }}</span>
+              {% else %}
+                <span class="muted">—</span>
+              {% endif %}
+            </td>
+            <td><span class="tag">{{ file.content_type|content_type_label }}</span></td>
+            <td>{{ file.size_display }}</td>
+            <td class="action-cell">
+              <a class="small-button" href="{% url 'hdfs_detail' file.url_path %}" title="查看"><i class="bi bi-eye"></i></a>
+              <a class="small-button" href="{% url 'hdfs_download' file.url_path %}" title="下载"><i class="bi bi-download"></i></a>
+              {% if can_delete %}
+              <form method="post" class="inline-form" onsubmit="return confirm('确定要删除 {{ file.filename }} 吗？')">
+                {% csrf_token %}
+                <input type="hidden" name="form_kind" value="row_delete">
+                <input type="hidden" name="delete_path" value="{{ file.path }}">
+                <button type="submit" class="small-button danger-hint" title="删除"><i class="bi bi-trash"></i></button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {# ── 组内分页 ── #}
+    {% if page_obj.paginator.num_pages > 1 %}
+    <nav class="pagination" style="margin-top:12px; display:flex; align-items:center; justify-content:space-between;">
+      <span class="muted">第 {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 页</span>
+      <div style="display:flex; gap:8px;">
+        {% if page_obj.has_previous %}
+          <a class="btn" href="?search={{ search }}&filter={{ filter }}&{{ gp.page_param }}={{ page_obj.previous_page_number }}">← 上一页</a>
+        {% endif %}
+        {% if page_obj.has_next %}
+          <a class="btn" href="?search={{ search }}&filter={{ filter }}&{{ gp.page_param }}={{ page_obj.next_page_number }}">下一页 →</a>
+        {% endif %}
+      </div>
+    </nav>
+    {% endif %}
+  </article>
+  {% endwith %}
+  {% endif %}
+{% endfor %}
+
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+var STORAGE_KEY = 'hdfs_batch_delete_paths';
+
+function getStoredPaths() {
+  try {
+    var raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch(e) { return []; }
+}
+function setStoredPaths(paths) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(paths));
+}
+function addStoredPath(path) {
+  var paths = getStoredPaths();
+  if (paths.indexOf(path) === -1) { paths.push(path); }
+  setStoredPaths(paths);
+}
+function removeStoredPath(path) {
+  var paths = getStoredPaths().filter(function(p) { return p !== path; });
+  setStoredPaths(paths);
+}
+
+function onCheckToggle(el) {
+  if (el.checked) { addStoredPath(el.value); }
+  else            { removeStoredPath(el.value); }
+  updateBatchBar();
+}
+
+function toggleGroup(el, groupKey) {
+  var checks = document.querySelectorAll('.file-check[data-group="' + groupKey + '"]');
+  for (var i = 0; i < checks.length; i++) {
+    checks[i].checked = el.checked;
+    if (el.checked) { addStoredPath(checks[i].value); }
+    else            { removeStoredPath(checks[i].value); }
+  }
+  updateBatchBar();
+}
+
+function updateBatchBar() {
+  var paths = getStoredPaths();
+  var count = paths.length;
+  var form = document.getElementById('batch-delete-form');
+  var countEl = document.getElementById('batch-count');
+  {% if can_delete %}
+  if (count > 0) {
+    form.style.display = 'block';
+    countEl.textContent = '已选 ' + count + ' 个文件';
+  } else {
+    form.style.display = 'none';
+  }
+  {% endif %}
+}
+
+function clearAllChecks() {
+  setStoredPaths([]);
+  var checks = document.querySelectorAll('.file-check');
+  for (var i = 0; i < checks.length; i++) { checks[i].checked = false; }
+  var selects = document.querySelectorAll('.group-select-all');
+  for (var j = 0; j < selects.length; j++) { selects[j].checked = false; }
+  updateBatchBar();
+}
+
+function submitBatchDelete() {
+  var paths = getStoredPaths();
+  var container = document.getElementById('batch-hidden-fields');
+  container.innerHTML = '';
+  for (var i = 0; i < paths.length; i++) {
+    var input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = 'selected_paths';
+    input.value = paths[i];
+    container.appendChild(input);
+  }
+  setStoredPaths([]);
+  return true;
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  var paths = getStoredPaths();
+  var checks = document.querySelectorAll('.file-check');
+  for (var i = 0; i < checks.length; i++) {
+    if (paths.indexOf(checks[i].value) !== -1) {
+      checks[i].checked = true;
+    }
+  }
+  updateBatchBar();
+});
+</script>
+{% endblock %}

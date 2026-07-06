@@ -1,0 +1,90 @@
+{% extends 'monitoring/base.html' %}
+{% load monitoring_extras %}
+{% block title %}HDFS 文件 - 鹫峰林场智能监测系统{% endblock %}
+{% block page_title %}HDFS 文件详情{% endblock %}
+{% block content %}
+<section class="content-grid">
+
+  {# ── 文件信息 ── #}
+  <article class="panel wide">
+    <div class="panel-head">
+      <h2><i class="bi bi-file-earmark"></i> {{ path }}</h2>
+      <span class="chip">{{ file_size_display }}</span>
+    </div>
+
+    {% if artifact %}
+    <div class="file-meta" style="display:flex; gap:16px; flex-wrap:wrap; margin-bottom:14px;">
+      <span><strong>校验和：</strong><code>{{ artifact.checksum }}</code></span>
+      <span><strong>类型：</strong><span class="tag tag-green">{{ artifact.content_type|default:'未知' }}</span></span>
+      <span><strong>更新于：</strong>{{ artifact.updated_at|date:'Y-m-d H:i' }}</span>
+    </div>
+    {% endif %}
+
+    {# ── CSV 表格预览 ── #}
+    {% if preview.is_csv and preview.csv_headers %}
+    <div class="preview-section">
+      <div class="preview-head">
+        <h3>📊 数据预览（前 20 行）</h3>
+        <span class="chip">共 {{ preview.csv_total }} 行数据{% if preview.csv_more %}，仅显示前 20 行{% endif %}</span>
+      </div>
+      <div class="table-wrap csv-preview-wrap">
+        <table class="csv-preview-table">
+          <thead>
+            <tr>
+              {% for h in preview.csv_headers %}
+                <th>{{ h }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in preview.csv_body %}
+              <tr>
+                {% for cell in row %}
+                  <td>{{ cell }}</td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {# ── JSON 格式化预览 ── #}
+    {% elif preview.is_json and not preview.is_csv %}
+    <div class="preview-section">
+      <div class="preview-head">
+        <h3>📋 格式化内容</h3>
+      </div>
+      <pre class="code-block json-preview">{{ preview.content }}</pre>
+    </div>
+
+    {# ── 普通文本编辑 ── #}
+    {% else %}
+    <form method="post" class="form-stack">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="update">
+      {{ form.as_p }}
+      <button type="submit"><i class="bi bi-check-lg"></i> 保存修改</button>
+    </form>
+    {% endif %}
+
+    {# ── 操作按钮 ── #}
+    <div class="delete-row" style="margin-top:18px;">
+      <a class="small-button" href="{% url 'hdfs_download' path|slice:'1:' %}">
+        <i class="bi bi-download"></i> 下载文件
+      </a>
+      <a class="small-button" href="{% url 'hdfs_browser' %}">
+        <i class="bi bi-arrow-left"></i> 返回列表
+      </a>
+      <form method="post" class="inline-form" style="margin-left:auto;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="delete">
+        <button class="danger-button" type="submit" onclick="return confirm('确定要删除 {{ path }} 吗？此操作不可恢复。')">
+          <i class="bi bi-trash"></i> 删除文件
+        </button>
+      </form>
+    </div>
+  </article>
+
+</section>
+{% endblock %}

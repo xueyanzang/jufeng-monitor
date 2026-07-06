@@ -1,0 +1,16 @@
+{
+  "feature_names": [
+    "temperature",
+    "humidity",
+    "wind_speed",
+    "pm25",
+    "rain_mm",
+    "soil_moisture"
+  ],
+  "classes": [
+    "中火险",
+    "低火险"
+  ],
+  "n_estimators": 120,
+  "accuracy": 0.9628
+}

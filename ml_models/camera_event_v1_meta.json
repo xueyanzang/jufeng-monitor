@@ -1,0 +1,16 @@
+{
+  "feature_names": [
+    "confidence",
+    "smoke_score",
+    "hour",
+    "species_code"
+  ],
+  "classes": [
+    "人员活动",
+    "低置信事件",
+    "烟火疑似",
+    "野生动物"
+  ],
+  "n_estimators": 100,
+  "accuracy": 1.0
+}

@@ -1,0 +1,85 @@
+name: jufeng-hadoop
+
+x-hadoop-env: &hadoop-env
+  CORE_CONF_fs_defaultFS: hdfs://namenode:9000
+  HDFS_CONF_dfs_replication: "1"
+  HDFS_CONF_dfs_permissions_enabled: "false"
+  YARN_CONF_yarn_resourcemanager_hostname: resourcemanager
+  YARN_CONF_yarn_resourcemanager_address: resourcemanager:8032
+  YARN_CONF_yarn_resourcemanager_scheduler_address: resourcemanager:8030
+  YARN_CONF_yarn_resourcemanager_resource___tracker_address: resourcemanager:8031
+  YARN_CONF_yarn_resourcemanager_admin_address: resourcemanager:8033
+  YARN_CONF_yarn_nodemanager_aux___services: mapreduce_shuffle
+  YARN_CONF_yarn_nodemanager_aux___services_mapreduce__shuffle_class: org.apache.hadoop.mapred.ShuffleHandler
+  MAPRED_CONF_mapreduce_framework_name: yarn
+  MAPRED_CONF_yarn_app_mapreduce_am_env: HADOOP_MAPRED_HOME=/opt/hadoop-3.2.1
+  MAPRED_CONF_mapreduce_map_env: HADOOP_MAPRED_HOME=/opt/hadoop-3.2.1
+  MAPRED_CONF_mapreduce_reduce_env: HADOOP_MAPRED_HOME=/opt/hadoop-3.2.1
+  MULTIHOMED_NETWORK: "1"
+
+services:
+  namenode:
+    image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
+    container_name: jufeng-namenode
+    restart: unless-stopped
+    ports:
+      - "9000:9000"
+      - "9870:9870"
+    environment:
+      <<: *hadoop-env
+      CLUSTER_NAME: jufeng
+    volumes:
+      - namenode:/hadoop/dfs/name
+
+  datanode:
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+    container_name: jufeng-datanode
+    restart: unless-stopped
+    ports:
+      - "9864:9864"
+    environment:
+      <<: *hadoop-env
+      SERVICE_PRECONDITION: namenode:9870
+    volumes:
+      - datanode:/hadoop/dfs/data
+
+  resourcemanager:
+    image: bde2020/hadoop-resourcemanager:2.0.0-hadoop3.2.1-java8
+    container_name: jufeng-resourcemanager
+    restart: unless-stopped
+    ports:
+      - "8088:8088"
+      - "8030:8030"
+      - "8031:8031"
+      - "8032:8032"
+      - "8033:8033"
+    environment:
+      <<: *hadoop-env
+      SERVICE_PRECONDITION: namenode:9000 datanode:9864
+
+  nodemanager:
+    image: bde2020/hadoop-nodemanager:2.0.0-hadoop3.2.1-java8
+    container_name: jufeng-nodemanager
+    restart: unless-stopped
+    ports:
+      - "8042:8042"
+    environment:
+      <<: *hadoop-env
+      SERVICE_PRECONDITION: namenode:9000 datanode:9864 resourcemanager:8088
+
+  historyserver:
+    image: bde2020/hadoop-historyserver:2.0.0-hadoop3.2.1-java8
+    container_name: jufeng-historyserver
+    restart: unless-stopped
+    ports:
+      - "8188:8188"
+    environment:
+      <<: *hadoop-env
+      SERVICE_PRECONDITION: namenode:9000 datanode:9864 resourcemanager:8088
+    volumes:
+      - historyserver:/hadoop/yarn/timeline
+
+volumes:
+  namenode:
+  datanode:
+  historyserver:

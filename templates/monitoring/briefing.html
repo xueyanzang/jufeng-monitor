@@ -1,0 +1,74 @@
+{% extends 'monitoring/base.html' %}
+{% block title %}每日简报 - 鹫峰林场智能监测系统{% endblock %}
+{% block eyebrow %}Daily Briefing{% endblock %}
+{% block page_title %}{{ yesterday_str }} 林场日报{% endblock %}
+{% block content %}
+{% if using_fallback %}
+<p style="font-size:12px;color:#b45309;background:#fef9c3;border:1px solid #fde047;border-radius:6px;padding:8px 12px;margin-bottom:12px;">
+  ⓘ 当日暂无实时数据，以下数据为演示数据集中最近一天（{{ yesterday_str }}）的统计结果。
+</p>
+{% endif %}
+<section class="content-grid">
+  <article class="panel wide">
+    <div class="panel-head"><h2>气象摘要</h2></div>
+    <div class="kpi-grid">
+      <div class="metric-card">
+        <span>昨日均温</span>
+        <strong>{% if agg.avg_temp %}{{ agg.avg_temp|floatformat:1 }} ℃{% else %}--{% endif %}</strong>
+      </div>
+      <div class="metric-card">
+        <span>最高温</span>
+        <strong>{% if agg.max_temp %}{{ agg.max_temp|floatformat:1 }} ℃{% else %}--{% endif %}</strong>
+      </div>
+      <div class="metric-card">
+        <span>最低温</span>
+        <strong>{% if agg.min_temp %}{{ agg.min_temp|floatformat:1 }} ℃{% else %}--{% endif %}</strong>
+      </div>
+      <div class="metric-card">
+        <span>平均湿度</span>
+        <strong>{% if agg.avg_humidity %}{{ agg.avg_humidity|floatformat:1 }}%{% else %}--{% endif %}</strong>
+      </div>
+      <div class="metric-card">
+        <span>PM2.5 均值</span>
+        <strong>{% if agg.avg_pm25 %}{{ agg.avg_pm25|floatformat:1 }} μg/m³{% else %}--{% endif %}</strong>
+      </div>
+      <div class="metric-card">
+        <span>最高火险指数</span>
+        <strong>{% if agg.max_fire_risk %}{{ agg.max_fire_risk|floatformat:1 }}{% else %}--{% endif %}</strong>
+      </div>
+    </div>
+  </article>
+
+  <article class="panel">
+    <div class="panel-head"><h2>安全态势</h2></div>
+    {% if smoke_count > 0 %}
+      <p style="color:#c62828;font-weight:600;">⚠ 昨日发生 {{ smoke_count }} 次烟火疑似事件</p>
+    {% endif %}
+    <p>高风险样本占比：<strong>{{ high_risk_pct }}%</strong></p>
+    <p>
+      最高风险区域：
+      {% if top_anomaly %}
+        <strong>{{ top_anomaly.station__region }}</strong>（{{ top_anomaly.cnt }} 次触发）
+      {% else %}
+        各区域未超阈值
+      {% endif %}
+    </p>
+  </article>
+
+  <article class="panel">
+    <div class="panel-head"><h2>物种记录</h2></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>物种</th><th>昨日次数</th></tr></thead>
+        <tbody>
+          {% for row in species_summary %}
+            <tr><td>{{ row.species }}</td><td>{{ row.cnt }}</td></tr>
+          {% empty %}
+            <tr><td colspan="2">暂无数据</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+</section>
+{% endblock %}
